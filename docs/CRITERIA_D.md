@@ -1,6 +1,6 @@
 # Criterion D – Development
 
-This section shows the main techniques used to build the Candidate Matcher. For each technique I include a short code excerpt, explain what it does, justify why I chose it, and explain how it links to the Criterion A success criteria. Full source code is in **Appendix A** (`APPENDIX_SOURCE_CODE.txt`). Line numbers below match that file. The appendix is comment-free. Code screenshots show the same pure code with no comments.
+This section shows the main techniques used to build the Candidate Matcher. For each technique I include a short annotated code excerpt, explain what it does, justify why I chose it, link it to the Criterion A success criteria, and note how it was tested. Full source code is in **Appendix A** (`APPENDIX_SOURCE_CODE.txt`). Line numbers below match that file. Appendix A includes brief, readable comments aligned with the development file `app.py`. Code screenshots show the same commented lines with visual callouts on the key statements.
 
 ---
 
@@ -8,13 +8,15 @@ This section shows the main techniques used to build the Candidate Matcher. For 
 
 ![Login / password hashing code excerpt](criteria_d/screenshots/code_01_login_hash.png)
 
-*See Appendix A, lines 39–40 and 134–138.*
+*See Appendix A: app.py, lines 70–71 and 201–205.*
 
 The first technique hashes the HR password before it is stored in SQLite, and checks it again at login. `generate_password_hash()` turns `"hr12345"` into a long scrambled string, so the real password is never saved as plain text. At login, `check_password_hash()` compares the typed password with the stored hash. If the email is missing or the password is wrong, an error is shown and the user stays on the login page. If the match is successful, `session["user_id"]` remembers who is logged in.
 
-I chose password hashing instead of storing the password in plain text because login data is sensitive. Even if somebody opened the SQLite file, they would only see the hash. Flask sessions are also better than sending the password on every page, because only the user id is kept after a successful login.
+I considered storing the password as plain text or sending it on every page request. Plain text was rejected because anyone who opened the SQLite file would see `hr12345`, which is unacceptable even for a single-HR classroom product. Re-sending the password on every request was rejected because it keeps the secret in transit and in browser history longer than needed. Werkzeug hashing plus a Flask session gives a concrete benefit at this scale: one hashed row in a local file, and after login only the integer `user_id` is kept in the session cookie.
 
-**Link to success criteria:** This technique implements **SC-01** — *the program allows HR to log in using an email and password*. Without a working login check, SC-01 fails. The hash-and-check path is what accepts a correct login (T-01) and rejects a wrong password (T-02). Empty fields are blocked before the hash check (T-03), so the same criterion is covered for both valid and invalid login data.
+**Link to success criteria:** This technique’s primary criterion is **SC-01** — *the program allows HR to log in using an email and password*. The hash-and-check path is what accepts a correct login and rejects a wrong password.
+
+**Testing this technique:** **T-01** with `hr@gmail.com` / `hr12345` redirected to the Dashboard (normal). **T-02** with password `wrong123` showed “Invalid email or password.” and stayed on login (abnormal). **T-03** with empty fields showed “Please enter both email and password.” (abnormal). These results confirm the hashing/login code works for valid and invalid credentials.
 
 ---
 
@@ -22,13 +24,15 @@ I chose password hashing instead of storing the password in plain text because l
 
 ![File upload validation code excerpt](criteria_d/screenshots/code_02_file_upload.png)
 
-*See Appendix A, lines 190–205.*
+*See Appendix A: app.py, lines 264–286.*
 
 This excerpt shows how LinkedIn text enters the system. `request.files.getlist("files")` receives one or many files in one submission. The code checks that a file was selected, then that each name ends with `.txt`. Invalid types are rejected with a flash message and are not stored. Empty files are also rejected. For a valid file, `.read()` loads the text and the candidate name is taken from the first line.
 
-I chose simple `.txt` files rather than PDF or a LinkedIn API because Python can process them with basic string methods, and my client can copy profile text without complex formatting. Checking the extension before saving stops wrong files from entering the Candidate table. Using `getlist()` also allows 10 or more files at once.
+I considered PDF parsing and a LinkedIn API. PDF was rejected because it needs extra libraries and still often fails on copied profiles; an API was rejected because the client would need tokens and network access beyond this IA scope. Simple `.txt` reading with an extension check fits this product’s data: short pasted profiles, about 10–50 candidates, and no server beyond Flask. The concrete benefit is that `getlist()` plus the `.txt` check lets HR upload many valid files in one click while blocking wrong types before they enter the Candidate table.
 
-**Link to success criteria:** This technique implements **SC-02** — *HR can upload LinkedIn `.txt` files and the name is taken from the first line* — and **SC-08** — *the program handles 10 or more `.txt` uploads in one selection*. The `getlist("files")` loop is what makes multi-file upload possible (T-07). The `.txt` check and empty-file check protect SC-02 by rejecting bad input (T-05, T-06) while still accepting a valid file (T-04).
+**Link to success criteria:** Primary criteria are **SC-02** — *HR can upload LinkedIn `.txt` files and the name is taken from the first line* — and **SC-08** — *the program handles 10 or more `.txt` uploads in one selection*.
+
+**Testing this technique:** **T-04** with `01_Karolina_Nowak.txt` accepted the file and showed the name (normal). **T-05** with `resume.pdf` showed “only .txt files are allowed.” and did not store the file (abnormal). **T-06** with no file selected showed “No file selected.” (abnormal). **T-07** with 12 `.txt` files produced 12 candidates (extreme for this product). These results confirm the upload/validation code works.
 
 ---
 
@@ -36,13 +40,15 @@ I chose simple `.txt` files rather than PDF or a LinkedIn API because Python can
 
 ![Linear search scoring code excerpt](criteria_d/screenshots/code_03_linear_search.png)
 
-*See Appendix A, lines 90–97.*
+*See Appendix A: app.py, lines 140–149.*
 
 `get_score()` is the matching algorithm from Flowchart_5. First `clean_words()` turns the resume into lower-case words and removes punctuation, so `"Python,"` and `"python"` match. Then a nested loop compares every resume word with every keyword. Each equal pair adds 1 to the score. The final score is stored in the Match table and shown next to the candidate name.
 
-I chose linear search because the resume text is not sorted, so binary search cannot be used. Linear search is simple to implement and explain, and it matches the plan in Criterion A. For a few hundred resume words and only five keywords, O(n × m) is fast enough for about 10–50 candidates. A NLP library could give smarter matches, but it would hide the algorithm.
+I considered binary search and an NLP library. Binary search was rejected because resume words are not sorted keys, so it would be incorrect without a different data design. NLP was rejected because it would hide the algorithm behind a package and is unnecessary for five keywords. Linear search’s O(n × m) cost is acceptable here: a few hundred resume words and at most five keywords for roughly 10–50 candidates. The concrete benefit is a transparent score that the client can explain, matching the Criterion A plan.
 
-**Link to success criteria:** This technique implements **SC-05** — *after Process, a match score is shown next to each scored candidate*. The nested linear search is what produces that score. Without `get_score()`, Process would have nothing meaningful to save or display. T-11 confirms scores appear for all candidates; a zero-score case (Sofia Rossi scored 0) still satisfies SC-05 because a score is shown even when no keyword hits.
+**Link to success criteria:** Primary criterion is **SC-05** — *after Process, a match score is shown next to each scored candidate*. Without `get_score()`, Process would have nothing meaningful to save or display.
+
+**Testing this technique:** **T-11** with 12 candidates and 5 keywords showed a name and score for each candidate, including a zero-score case (normal/boundary). That observed result confirms the nested linear search produces the displayed scores.
 
 ---
 
@@ -50,13 +56,15 @@ I chose linear search because the resume text is not sorted, so binary search ca
 
 ![Bubble sort ranking code excerpt](criteria_d/screenshots/code_04_bubble_sort.png)
 
-*See Appendix A, lines 99–108.*
+*See Appendix A: app.py, lines 152–164.*
 
 After scoring, `bubble_sort()` ranks candidates. Nested loops compare neighbours and swap them if the left score (`left[3]`) is lower than the right score, so the list ends highest to lowest. The dashboard shows this list and highlights the first three rows in green with the `top-three` CSS class.
 
-I chose bubble sort because the list is small (about 10–50 people), so O(n²) is acceptable, and it sorts in place with almost no extra memory. That fits better here than merge sort, which needs extra arrays. Python’s built-in `sorted()` would be shorter, but I wrote bubble sort myself so the ranking algorithm is visible.
+I considered Python’s built-in `sorted()` and merge sort. `sorted()` was rejected for the write-up because the ranking algorithm would not be visible in my own code. Merge sort was rejected because it needs extra arrays, which is unnecessary for about 10–50 rows. Bubble sort’s O(n²) cost is acceptable at this scale and sorts in place with almost no extra memory. The concrete benefit is a clear highest-to-lowest leaderboard that the top-three highlight can trust.
 
-**Link to success criteria:** This technique implements **SC-06** — *candidates are sorted from highest to lowest match score using bubble sort* — and **SC-07** — *the final leaderboard highlights the top three candidates*. Bubble sort is the direct fulfilment of SC-06 (T-13). Once the list is ordered, ranks 1–3 can be highlighted, which fulfils SC-07 (T-14, T-15). If sorting were wrong, the green top-three highlight would mark the wrong people, so both criteria depend on this technique.
+**Link to success criteria:** Primary criteria are **SC-06** — *candidates are sorted from highest to lowest match score using bubble sort* — and **SC-07** — *the final leaderboard highlights the top three candidates*.
+
+**Testing this technique:** **T-13** showed descending scores (17, 14, 12, …, 0). **T-14** showed a numbered leaderboard of 12 candidates. **T-15** highlighted ranks 1–3 in green. These observed results confirm the sort and the top-three display.
 
 ![Sorted leaderboard with top three highlighted](criteria_d/screenshots/test_T14_leaderboard.png)
 
@@ -68,13 +76,15 @@ I chose bubble sort because the list is small (about 10–50 people), so O(n²) 
 
 ![SQLite parameterised query code excerpt](criteria_d/screenshots/code_05_sqlite.png)
 
-*See Appendix A, lines 309–314.*
+*See Appendix A: app.py, lines 406–411.*
 
 When Process is clicked, old Match rows for the job are deleted, then each score is inserted with a parameterised SQL statement. The `?` placeholders are filled with `cand_id`, `job_id` and `match_score`. `db.commit()` saves the changes so scores remain after the browser is closed.
 
-I chose SQLite with `?` parameters instead of building SQL with `+` because parameters are safer and clearer. SQLite is a single file, needs no separate server, and matches the Criterion C design. A limitation is that SQLite is not ideal for many users at once, but this product is for one HR client.
+I considered building SQL with string concatenation (`"..." + score`) and using a separate database server. Concatenation was rejected because a crafted value could break or inject SQL, and it makes types harder to control. A client–server database was rejected because this product is one HR user on one machine/demo host; a single SQLite file needs no extra service. Parameterised `?` queries give a concrete benefit at this scale: safe inserts of integer scores for tens of candidates, with persistence after refresh or re-login, matching the Criterion C design.
 
-**Link to success criteria:** This technique supports **SC-05** and **SC-07** by making scores persistent. SC-05 requires a score next to each candidate; SC-07 requires a leaderboard of those scores. Saving each result in the Match table with `?` parameters is how the program keeps name-and-score data after Process, refresh, or logout/login. Without these inserts and `commit()`, the leaderboard would be empty and both criteria would fail in normal use (T-11, T-14).
+**Link to success criteria:** Primary support is for **SC-05** and **SC-07** through persistence: scores must remain available so the leaderboard can show name-and-score rows after Process. The scoring/sorting algorithms compute values; these inserts are what keep them for normal use.
+
+**Testing this technique:** After **T-11** / **T-14**, scores remained on the Dashboard after Process (and remain available for a later login in normal use). If the parameterised inserts or `commit()` failed, the leaderboard would be empty — so the observed scored leaderboard confirms this code path works.
 
 ---
 
@@ -82,19 +92,15 @@ I chose SQLite with `?` parameters instead of building SQL with `+` because para
 
 ![Error handling code excerpt](criteria_d/screenshots/code_06_error_handling.png)
 
-*See Appendix A, lines 126–128 and 303–306.*
+*See Appendix A: app.py, lines 193–195 and 400–403.*
 
 Error handling is used across login, upload, keywords and Process. Empty fields, wrong passwords, non-`.txt` files, empty or duplicate keywords, and Process with missing data all show a flash message instead of crashing. File reading is also in `try/except` so a broken file does not stop the whole upload loop.
 
-I chose flash messages with early `return` / `continue` because they keep the HR on a familiar page and explain what went wrong. This is more useful than a Python traceback and makes the Criterion C negative tests possible.
+I considered letting Python raise a traceback, or failing silently with no message. Tracebacks were rejected because an HR client cannot act on a stack trace. Silent failure was rejected because the client would not know whether upload or Process did anything. Flash messages with early `return` / `continue` give a concrete benefit for this product: the user stays on a familiar page, sees one clear sentence, and the Criterion C negative tests become observable. That protects the same success criteria when input is abnormal.
 
-**Link to success criteria:** Error handling protects several criteria when input is invalid:
-- **SC-01** — empty or wrong login must not open the dashboard (T-02, T-03).
-- **SC-02** — invalid or missing files must be rejected with a clear message (T-05, T-06).
-- **SC-03 / SC-04** — empty or duplicate keywords must be rejected (T-08b, T-09b).
-- **SC-05** — Process with no candidates or no keywords must show a message and not crash (T-12, T-12c).
+**Link to success criteria:** Primary protection is for **SC-01**, **SC-02**, **SC-03 / SC-04**, and **SC-05** when input is invalid (empty/wrong login, bad files, empty/duplicate keywords, Process with missing data).
 
-So this technique is not a separate product feature; it is how the success criteria still hold for abnormal data.
+**Testing this technique:** **T-02** / **T-03** (login errors), **T-05** / **T-06** (upload errors), **T-08b** / **T-09b** (keyword errors), and **T-12** / **T-12c** (Process with no candidates or no keywords) all showed the expected flash message and no crash. These abnormal cases confirm the error-handling paths work.
 
 ![Invalid PDF rejected](criteria_d/screenshots/test_T05_invalid_pdf.png)
 
@@ -114,14 +120,14 @@ So this technique is not a separate product feature; it is how the success crite
 
 | # | Technique | Appendix A lines | Screenshot | Success criteria link |
 |---|---|---|---|---|
-| 1 | Password hashing and login | 39–40, 134–138 | `code_01_login_hash.png` | **SC-01** — email/password login |
-| 2 | File reading and upload validation | 190–205 | `code_02_file_upload.png` | **SC-02**, **SC-08** — `.txt` upload and 10+ files |
-| 3 | Linear search scoring | 90–97 | `code_03_linear_search.png` | **SC-05** — match score after Process |
-| 4 | Bubble sort leaderboard | 99–108 | `code_04_bubble_sort.png` | **SC-06**, **SC-07** — sort + top-three highlight |
-| 5 | SQLite parameterised queries | 309–314 | `code_05_sqlite.png` | **SC-05**, **SC-07** — persistent scores for leaderboard |
-| 6 | Error handling for invalid data | 126–128, 303–306 | `code_06_error_handling.png` | **SC-01**, **SC-02**, **SC-03/04**, **SC-05** — criteria still hold on bad input |
+| 1 | Password hashing and login | 70–71, 201–205 | `code_01_login_hash.png` | **SC-01** — email/password login |
+| 2 | File reading and upload validation | 264–286 | `code_02_file_upload.png` | **SC-02**, **SC-08** — `.txt` upload and 10+ files |
+| 3 | Linear search scoring | 140–149 | `code_03_linear_search.png` | **SC-05** — match score after Process |
+| 4 | Bubble sort leaderboard | 152–164 | `code_04_bubble_sort.png` | **SC-06**, **SC-07** — sort + top-three highlight |
+| 5 | SQLite parameterised queries | 406–411 | `code_05_sqlite.png` | **SC-05**, **SC-07** — persistent scores for leaderboard |
+| 6 | Error handling for invalid data | 193–195, 400–403 | `code_06_error_handling.png` | **SC-01**, **SC-02**, **SC-03/04**, **SC-05** — criteria still hold on bad input |
 
-Checked: every code screenshot matches Appendix A and contains pure code only (no comments).
+Checked: every code screenshot matches Appendix A line numbers and shows the commented excerpt with callouts on the key lines.
 
 ---
 
@@ -148,16 +154,20 @@ Tests follow the Criterion C plan (Chrome; `hr@gmail.com` / `hr12345`; files in 
 | T-14 | SC-07 | Leaderboard | full workflow | Numbered list of 12 candidates with scores. |
 | T-15 | SC-07 | Top 3 highlight | ≥4 candidates | Ranks 1–3 highlighted in green. |
 
-The strategy covers normal, abnormal and extreme data. One limitation is that bubble sort is checked through the final on-screen order, not a printout of every swap.
+### How effective was the testing strategy?
+
+The strategy was effective for this product because it checked each success criterion with **normal**, **abnormal**, and **extreme** data in one table, then reused those same IDs under each technique. Normal cases (T-01, T-04, T-08, T-11, T-13–T-15) showed the main path works: login, upload, keywords, scores, sort, and top-three highlight. Abnormal cases (T-02, T-03, T-05, T-06, T-08b, T-09b, T-12, T-12c) showed the program fails safely with a flash message instead of crashing or storing bad data. The extreme case (T-07, 12 files) showed multi-upload still works at the top of the expected 10–50 range.
+
+A concrete limitation remains: bubble sort is judged from the final on-screen order (T-13), not from a trace of every swap, so a faulty comparator that still produced a descending list by chance would be harder to spot. Another limitation is that persistence after logout/login is implied by the Match table design and Dashboard reload after Process, rather than listed as a separate formal test ID. Overall, the strategy is strong enough to confirm the six techniques for Criterion D, with those two gaps noted honestly.
 
 ---
 
 ## AI (LLM) acknowledgment
 
-An AI coding assistant (LLM) helped with Flask setup, debugging some upload/validation edge cases, and drafting notes for this Criterion D write-up. The main algorithm choices (linear search and bubble sort), the SQLite design, and the final wording were reviewed and decided by me. The same acknowledgment is in a short note at the top of the development file `app.py`. Appendix A itself is comment-free code only.
+An AI coding assistant (LLM) helped with Flask setup, debugging some upload/validation edge cases, and drafting notes for this Criterion D write-up. The main algorithm choices (linear search and bubble sort), the SQLite design, and the final wording were reviewed and decided by me. The same acknowledgment is in a short note at the top of the development file `app.py`.
 
 ---
 
 ## Appendix reference
 
-All excerpts refer to **Appendix A** (`APPENDIX_SOURCE_CODE.txt`). Screenshots used above are in `docs/criteria_d/screenshots/` and show the same comment-free lines.
+All excerpts refer to **Appendix A** (`APPENDIX_SOURCE_CODE.txt`), cited as `See Appendix A: app.py, lines …`. Screenshots used above are in `docs/criteria_d/screenshots/` and show the same commented, annotated lines.
