@@ -1,6 +1,6 @@
 # Criterion D – Development
 
-This section shows the main techniques used to build the Candidate Matcher. For each technique I include a short annotated code excerpt, explain what it does, justify why I chose it, link it to the Criterion A success criteria, and note how it was tested. Full source code is in **Appendix A** (`APPENDIX_SOURCE_CODE.txt`). Line numbers below match that file. Appendix A includes brief, readable comments aligned with the development file `app.py`. Code screenshots show the same commented lines with visual callouts on the key statements.
+This section shows the main techniques used to build the Candidate Matcher. For each technique I include a short annotated code excerpt, explain what it does, justify why I chose it, link it to the Criterion A success criteria, and note how it was tested. Full source code is in **Appendix A** — the submission Word file `docs/Appendix_A_Source_Code.docx`, generated from `APPENDIX_SOURCE_CODE.txt`. Line numbers below match that appendix **1-to-1**. Appendix A is **100% pure, comment-free code** (no comments or annotations inside the source). The development file `app.py` keeps comments for my own work. Code screenshots show the same pure appendix lines with **external** yellow callouts beside the code so the excerpts stay annotated for Criterion D.
 
 ---
 
@@ -8,7 +8,7 @@ This section shows the main techniques used to build the Candidate Matcher. For 
 
 ![Login / password hashing code excerpt](criteria_d/screenshots/code_01_login_hash.png)
 
-*See Appendix A: app.py, lines 70–71 and 201–205.*
+*See Appendix A: app.py, lines 39–40 and 134–138.*
 
 The first technique hashes the HR password before it is stored in SQLite, and checks it again at login. `generate_password_hash()` turns `"hr12345"` into a long scrambled string, so the real password is never saved as plain text. At login, `check_password_hash()` compares the typed password with the stored hash. If the email is missing or the password is wrong, an error is shown and the user stays on the login page. If the match is successful, `session["user_id"]` remembers who is logged in.
 
@@ -24,7 +24,7 @@ I considered storing the password as plain text or sending it on every page requ
 
 ![File upload validation code excerpt](criteria_d/screenshots/code_02_file_upload.png)
 
-*See Appendix A: app.py, lines 264–286.*
+*See Appendix A: app.py, lines 190–205.*
 
 This excerpt shows how LinkedIn text enters the system. `request.files.getlist("files")` receives one or many files in one submission. The code checks that a file was selected, then that each name ends with `.txt`. Invalid types are rejected with a flash message and are not stored. Empty files are also rejected. For a valid file, `.read()` loads the text and the candidate name is taken from the first line.
 
@@ -40,7 +40,7 @@ I considered PDF parsing and a LinkedIn API. PDF was rejected because it needs e
 
 ![Linear search scoring code excerpt](criteria_d/screenshots/code_03_linear_search.png)
 
-*See Appendix A: app.py, lines 140–149.*
+*See Appendix A: app.py, lines 90–97.*
 
 `get_score()` is the matching algorithm from Flowchart_5. First `clean_words()` turns the resume into lower-case words and removes punctuation, so `"Python,"` and `"python"` match. Then a nested loop compares every resume word with every keyword. Each equal pair adds 1 to the score. The final score is stored in the Match table and shown next to the candidate name.
 
@@ -56,7 +56,7 @@ I considered binary search and an NLP library. Binary search was rejected becaus
 
 ![Bubble sort ranking code excerpt](criteria_d/screenshots/code_04_bubble_sort.png)
 
-*See Appendix A: app.py, lines 152–164.*
+*See Appendix A: app.py, lines 99–108.*
 
 After scoring, `bubble_sort()` ranks candidates. Nested loops compare neighbours and swap them if the left score (`left[3]`) is lower than the right score, so the list ends highest to lowest. The dashboard shows this list and highlights the first three rows in green with the `top-three` CSS class.
 
@@ -76,7 +76,7 @@ I considered Python’s built-in `sorted()` and merge sort. `sorted()` was rejec
 
 ![SQLite parameterised query code excerpt](criteria_d/screenshots/code_05_sqlite.png)
 
-*See Appendix A: app.py, lines 406–411.*
+*See Appendix A: app.py, lines 309–314.*
 
 When Process is clicked, old Match rows for the job are deleted, then each score is inserted with a parameterised SQL statement. The `?` placeholders are filled with `cand_id`, `job_id` and `match_score`. `db.commit()` saves the changes so scores remain after the browser is closed.
 
@@ -92,7 +92,7 @@ I considered building SQL with string concatenation (`"..." + score`) and using 
 
 ![Error handling code excerpt](criteria_d/screenshots/code_06_error_handling.png)
 
-*See Appendix A: app.py, lines 193–195 and 400–403.*
+*See Appendix A: app.py, lines 126–128 and 303–306.*
 
 Error handling is used across login, upload, keywords and Process. Empty fields, wrong passwords, non-`.txt` files, empty or duplicate keywords, and Process with missing data all show a flash message instead of crashing. File reading is also in `try/except` so a broken file does not stop the whole upload loop.
 
@@ -120,14 +120,14 @@ I considered letting Python raise a traceback, or failing silently with no messa
 
 | # | Technique | Appendix A lines | Screenshot | Success criteria link |
 |---|---|---|---|---|
-| 1 | Password hashing and login | 70–71, 201–205 | `code_01_login_hash.png` | **SC-01** — email/password login |
-| 2 | File reading and upload validation | 264–286 | `code_02_file_upload.png` | **SC-02**, **SC-08** — `.txt` upload and 10+ files |
-| 3 | Linear search scoring | 140–149 | `code_03_linear_search.png` | **SC-05** — match score after Process |
-| 4 | Bubble sort leaderboard | 152–164 | `code_04_bubble_sort.png` | **SC-06**, **SC-07** — sort + top-three highlight |
-| 5 | SQLite parameterised queries | 406–411 | `code_05_sqlite.png` | **SC-05**, **SC-07** — persistent scores for leaderboard |
-| 6 | Error handling for invalid data | 193–195, 400–403 | `code_06_error_handling.png` | **SC-01**, **SC-02**, **SC-03/04**, **SC-05** — criteria still hold on bad input |
+| 1 | Password hashing and login | 39–40, 134–138 | `code_01_login_hash.png` | **SC-01** — email/password login |
+| 2 | File reading and upload validation | 190–205 | `code_02_file_upload.png` | **SC-02**, **SC-08** — `.txt` upload and 10+ files |
+| 3 | Linear search scoring | 90–97 | `code_03_linear_search.png` | **SC-05** — match score after Process |
+| 4 | Bubble sort leaderboard | 99–108 | `code_04_bubble_sort.png` | **SC-06**, **SC-07** — sort + top-three highlight |
+| 5 | SQLite parameterised queries | 309–314 | `code_05_sqlite.png` | **SC-05**, **SC-07** — persistent scores for leaderboard |
+| 6 | Error handling for invalid data | 126–128, 303–306 | `code_06_error_handling.png` | **SC-01**, **SC-02**, **SC-03/04**, **SC-05** — criteria still hold on bad input |
 
-Checked: every code screenshot matches Appendix A line numbers and shows the commented excerpt with callouts on the key lines.
+Checked: every code screenshot matches Appendix A / `Appendix_A_Source_Code.docx` line numbers and shows pure, comment-free code with external callouts only.
 
 ---
 
@@ -170,4 +170,4 @@ An AI coding assistant (LLM) helped with Flask setup, debugging some upload/vali
 
 ## Appendix reference
 
-All excerpts refer to **Appendix A** (`APPENDIX_SOURCE_CODE.txt`), cited as `See Appendix A: app.py, lines …`. Screenshots used above are in `docs/criteria_d/screenshots/` and show the same commented, annotated lines.
+All excerpts refer to **Appendix A** — `docs/Appendix_A_Source_Code.docx` (from `APPENDIX_SOURCE_CODE.txt`) — cited as `See Appendix A: app.py, lines …`. Those line numbers match the printed `NNN | …` lines in the Word file 1-to-1. Screenshots in `docs/criteria_d/screenshots/` show the same pure appendix lines with external callouts only.
