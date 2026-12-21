@@ -138,8 +138,8 @@ run(
     "SC-02",
     "Valid .txt upload",
     "01_Karolina_Nowak.txt",
-    "File accepted; candidate Karolina Nowak appears on dashboard."
-    if b"Karolina Nowak" in r.data and b"uploaded" in r.data
+    "File accepted; Karolina Nowak appears and Contact shows karolina.nowak@gmail.com. Phone +48 600 111 222 is not shown."
+    if b"Karolina Nowak" in r.data and b"uploaded" in r.data and b"karolina.nowak@gmail.com" in r.data and b"+48 600 111 222" not in r.data
     else "FAIL",
 )
 
@@ -182,6 +182,41 @@ run(
 # Add remaining keywords
 for kw in ["Flask", "SQL", "Communication", "Teamwork"]:
     client.post("/add_keyword", data={"keyword": kw}, follow_redirects=True)
+
+# T-09: Flask and Communication were added above. Change Flask, then delete Communication.
+before = client.get("/dashboard")
+added = b'value="Flask"' in before.data and b'value="Communication"' in before.data
+r = client.post("/edit_keyword", data={"slot": "2", "keyword": "Flask framework"}, follow_redirects=True)
+changed = b'value="Flask framework"' in r.data and b"Keyword updated" in r.data
+r = client.post("/delete_keyword", data={"slot": "4"}, follow_redirects=True)
+deleted = b"Keyword deleted." in r.data and b'value="Communication"' not in r.data
+run(
+    "T-09",
+    "SC-04",
+    "Add, change and delete requirements",
+    "Add Flask and Communication; change Flask to Flask framework; delete Communication",
+    "Both keywords appeared. Flask framework was shown after Save. Communication was removed. Dashboard reloaded after each action."
+    if added and changed and deleted
+    else "FAIL",
+)
+
+# T-10 add Git while one slot is free, then open the Dashboard again
+client.post("/add_keyword", data={"keyword": "Git"}, follow_redirects=True)
+r = client.get("/dashboard")
+run(
+    "T-10",
+    "SC-04",
+    "Requirement stays after reload",
+    "Git",
+    "Git was still in the keyword list after the Dashboard was opened again."
+    if b'value="Git"' in r.data
+    else "FAIL",
+)
+
+# Restore the five scoring keywords before Process
+client.post("/delete_keyword", data={"slot": "4"}, follow_redirects=True)
+client.post("/edit_keyword", data={"slot": "2", "keyword": "Flask"}, follow_redirects=True)
+client.post("/add_keyword", data={"keyword": "Communication"}, follow_redirects=True)
 
 # Upload more candidates
 for name in [

@@ -26,13 +26,13 @@ I tested this technique with T-01, T-02 and T-03. A correct login with `hr@gmail
 
 *See Appendix A, lines 190–205.*
 
-The code above shows how LinkedIn text enters the system. `request.files.getlist("files")` receives one or many files in one submission. The code checks that a file was selected (`files[0].filename == ""`), then that each name ends with `.txt` using `file.filename.lower().endswith(".txt")`. Invalid types are rejected with a flash message and are not stored. Empty files are also rejected after `.read()`. For a valid file, `file.read().decode("utf-8", "ignore")` loads the text and the candidate name is taken from the first line with `resume_text.strip().split("\n")[0]`.
+The code above shows how LinkedIn text enters the system. `request.files.getlist("files")` receives one or many files in one submission. The code checks that a file was selected (`files[0].filename == ""`), then that each name ends with `.txt` using `file.filename.lower().endswith(".txt")`. Invalid types are rejected with a flash message and are not stored. Empty files are also rejected after `.read()`. For a valid file, `file.read().decode("utf-8", "ignore")` loads the text and the candidate name is taken from the first line with `resume_text.strip().split("\n")[0]`. `find_contact(resume_text)` then stores the first word that contains `@` as the contact.
 
 I thought about using PDF files or a LinkedIn API. I did not use PDF, because it needs extra libraries and copied profiles often do not read well. I did not use a LinkedIn API, because my client would need extra login details and internet access that this project does not need. Simple `.txt` files are enough, because the client can copy the profile text and I only expect about 10–50 candidates. `getlist("files")` plus the `.txt` check lets HR upload many files at once and refuse a file that is not `.txt`, so a wrong file is not saved.
 
-This technique is needed for SC-02, because HR can upload LinkedIn `.txt` files and the name is taken from the first line, and for SC-08, because the program handles 10 or more `.txt` uploads in one selection. `getlist("files")` is what makes the multi-file upload possible.
+This technique is needed for SC-02, because HR can upload LinkedIn `.txt` files, the name is taken from the first line and the email is stored as the contact, and for SC-08, because the program handles 10 or more `.txt` uploads in one selection. `getlist("files")` is what makes the multi-file upload possible. The phone number is not stored as the contact, because `find_contact()` only looks for a word with `@`.
 
-I tested this technique with T-04, T-05, T-06 and T-07. T-04 with `01_Karolina_Nowak.txt` accepted the file and showed the name Karolina Nowak. T-05 with `resume.pdf` showed “only .txt files are allowed.” and did not store the file. T-06 with no file selected showed “No file selected.” T-07 with 12 `.txt` files produced 12 candidates.
+I tested this technique with T-04, T-05, T-06 and T-07. T-04 with `01_Karolina_Nowak.txt` accepted the file and showed the name Karolina Nowak. The Contact column showed `karolina.nowak@gmail.com`. The phone number `+48 600 111 222` in the same file was not shown. T-05 with `resume.pdf` showed “only .txt files are allowed.” and did not store the file. T-06 with no file selected showed “No file selected.” T-07 with 12 `.txt` files produced 12 candidates.
 
 ---
 
@@ -121,7 +121,7 @@ I tested this technique with T-02 and T-03 for login errors, T-05 and T-06 for u
 | # | Technique | Appendix A lines | Screenshot | Success criteria link |
 |---|---|---|---|---|
 | 1 | Password hashing and login | 39–40, 134–138 | `code_01_login_hash.png` | SC-01, email and password login |
-| 2 | File reading and upload validation | 190–205 | `code_02_file_upload.png` | SC-02 and SC-08, `.txt` upload and 10+ files |
+| 2 | File reading and upload validation | 190–205 | `code_02_file_upload.png` | SC-02 and SC-08, `.txt` upload, name and email contact, and 10+ files |
 | 3 | Linear search scoring | 90–97 | `code_03_linear_search.png` | SC-05, match score after Process |
 | 4 | Bubble sort leaderboard | 99–108 | `code_04_bubble_sort.png` | SC-06 and SC-07, sort and top-three highlight |
 | 5 | SQLite parameterised queries | 309–314 | `code_05_sqlite.png` | SC-05 and SC-07, saved scores for the leaderboard |
@@ -130,6 +130,14 @@ I tested this technique with T-02 and T-03 for login errors, T-05 and T-06 for u
 I checked that every code screenshot matches Appendix A line numbers and shows code with no comments. Yellow labels sit next to the code.
 
 ---
+
+## Job requirements on the Dashboard
+
+In this program, job requirements are skill keywords. The Dashboard has one New keyword box and a list of up to five keywords. There are no separate fields for years of experience or relevant education. Adding a keyword is how HR fills in a requirement for SC-03. Changing a keyword, deleting it and adding it again is how SC-04 is checked. After Save, Delete or Add keyword, the Dashboard reloads and shows the updated list.
+
+I tested this with T-08, T-09 and T-10. T-08 added Python and Python appeared in the list. T-09 added Flask and Communication, changed Flask to Flask framework, and deleted Communication. After each action the Dashboard showed the updated list. T-10 added Git, and Git was still in the list after the Dashboard was opened again. The product video also shows a keyword being saved, deleted and added back. In that video Teamwork was saved with the same text.
+
+T-09 showed that Flask framework can be saved. `get_score()` compares single words, so a keyword with a space does not add to the match score. The later scoring tests used the single word Flask.
 
 ## Test evidence and Observed Results
 
@@ -140,13 +148,15 @@ Tests follow the Criterion C plan. I used Chrome, `hr@gmail.com` / `hr12345`, an
 | T-01 | SC-01 | Valid login | hr@gmail.com / hr12345 | Redirected to Dashboard. |
 | T-02 | SC-01 | Invalid password | wrong123 | The message “Invalid email or password.” appeared and the user stayed on login. |
 | T-03 | SC-01 | Empty login fields | empty | The message “Please enter both email and password.” appeared. |
-| T-04 | SC-02 | Valid .txt upload | 01_Karolina_Nowak.txt | File accepted and Karolina Nowak appears. |
+| T-04 | SC-02 | Valid .txt upload | 01_Karolina_Nowak.txt | File accepted. Karolina Nowak appears and the Contact column shows karolina.nowak@gmail.com. The phone number +48 600 111 222 is not shown. |
 | T-05 | SC-02 | Invalid file type | resume.pdf | The message “only .txt files are allowed.” appeared and the file was not stored. |
 | T-06 | SC-02 | No file selected | none | The message “No file selected.” appeared. |
 | T-07 | SC-08 | 10+ uploads | 12 .txt files | 12 candidates present after upload. |
-| T-08 | SC-03 | Add keyword | Python | Keyword Python appears in the list. |
+| T-08 | SC-03 | Add keyword | Python | Keyword Python appears in the list. There is no field for years of experience or education. |
 | T-08b | SC-03 | Empty keyword | empty string | The message “Keyword cannot be empty.” appeared. |
+| T-09 | SC-04 | Add, change and delete requirements | Add Flask and Communication; change Flask to Flask framework; delete Communication | Both keywords appeared. Flask framework was shown after Save. Communication was removed. The Dashboard reloaded after each action. |
 | T-09b | SC-04 | Duplicate keyword | python (duplicate) | The message that the keyword is already in the list appeared. |
+| T-10 | SC-04 | Requirement stays after reload | Git | Git was still in the keyword list after the Dashboard was opened again. |
 | T-11 | SC-05 | Match scores | 12 candidates + 5 keywords | Name and score shown for each candidate. |
 | T-12 | SC-05 | Process, no candidates | none | The message “No candidates to process.” appeared and the program did not crash. |
 | T-12c | SC-05 | Process, no keywords | candidates only | The message “No keywords to match.” appeared. |
@@ -156,9 +166,9 @@ Tests follow the Criterion C plan. I used Chrome, `hr@gmail.com` / `hr12345`, an
 
 ### How effective was the testing strategy?
 
-The testing was useful because I checked normal, wrong and larger input. Normal tests T-01, T-04, T-08, T-11 and T-13 to T-15 showed that login, upload, keywords, scores, sorting and the top three work. Wrong-input tests T-02, T-03, T-05, T-06, T-08b, T-09b, T-12 and T-12c showed a clear `flash()` message and no crash. The larger test T-07 with 12 files showed that `getlist("files")` can upload many files at once.
+The testing was useful because I checked normal, wrong and larger input. Normal tests T-01, T-04, T-08, T-09, T-10, T-11 and T-13 to T-15 showed that login, upload, keywords, scores, sorting and the top three work. T-09 and T-10 showed that a requirement can be changed, deleted and kept after the Dashboard is opened again. Wrong-input tests T-02, T-03, T-05, T-06, T-08b, T-09b, T-12 and T-12c showed a clear `flash()` message and no crash. The larger test T-07 with 12 files showed that `getlist("files")` can upload many files at once.
 
-There are two limits. I checked `bubble_sort()` from the final order on the screen in T-13, not from every swap. I also did not make a separate test for logout and login, although the scores stay on the Dashboard after Process because of `db.commit()`.
+There are four limits. I checked `bubble_sort()` from the final order on the screen in T-13, not from every swap. I also did not make a separate test for logout and login, although the scores stay on the Dashboard after Process because of `db.commit()`. T-04 showed the email contact, and the phone number in the same file was not extracted. Job requirements were entered as keywords, and there were no fields for years of experience or education.
 
 ---
 
